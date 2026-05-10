@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roma 15–18 Maggio 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root {
+    --rosso:      #B5292E;
+    --oro:        #C9973A;
+    --crema:      #FAF6EE;
+    --inchiostro: #1C1612;
+    --grigio:     #7A6F66;
+    --d1: #B5292E;
+    --d2: #2A6B9C;
+    --d3: #2E7D52;
+    --d4: #7B5EA7;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--crema);
+    color: var(--inchiostro);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    background: var(--inchiostro);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    border-bottom: 2px solid var(--oro);
+  }
+  .logo { display: flex; align-items: baseline; gap: 12px; }
+  .logo h1 { font-family: 'Playfair Display', serif; font-size: 1.6rem; color: var(--crema); letter-spacing: .06em; }
+  .logo span { font-size: .8rem; color: var(--oro); font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
+  .day-pills { display: flex; gap: 8px; }
+  .pill {
+    padding: 6px 14px; border-radius: 20px; font-size: .72rem; font-weight: 500;
+    cursor: pointer; border: 1.5px solid transparent; transition: all .2s;
+    letter-spacing: .04em; color: white; opacity: .5;
+  }
+  .pill.active { opacity: 1; border-color: white; }
+  .pill[data-day="0"] { background: var(--d1); }
+  .pill[data-day="1"] { background: var(--d2); }
+  .pill[data-day="2"] { background: var(--d3); }
+  .pill[data-day="3"] { background: var(--d4); }
+  .main { display: flex; flex: 1; overflow: hidden; }
+  .sidebar {
+    width: 340px; flex-shrink: 0; overflow-y: auto;
+    background: white; border-right: 1px solid #E8E2D9; padding-bottom: 24px;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: #D8D0C8; border-radius: 2px; }
+  .day-section { border-bottom: 1px solid #F0EBE3; }
+  .day-title {
+    padding: 14px 20px 12px; font-family: 'Playfair Display', serif;
+    font-size: .9rem; color: white; display: flex; align-items: center;
+    gap: 10px; position: sticky; top: 0; z-index: 2; cursor: pointer;
+  }
+  .day-title .day-num {
+    width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.25);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .7rem; font-family: 'DM Sans', sans-serif; font-weight: 700; flex-shrink: 0;
+  }
+  .day-title[data-day="0"] { background: var(--d1); }
+  .day-title[data-day="1"] { background: var(--d2); }
+  .day-title[data-day="2"] { background: var(--d3); }
+  .day-title[data-day="3"] { background: var(--d4); }
+  .stop {
+    padding: 12px 20px; display: flex; gap: 12px;
+    cursor: pointer; transition: background .15s; border-left: 3px solid transparent;
+  }
+  .stop:hover { background: #FBF8F4; }
+  .stop.active { background: #FBF8F4; border-left-color: var(--oro); }
+  .stop-time { font-size: .7rem; font-weight: 700; color: var(--oro); min-width: 38px; padding-top: 2px; letter-spacing: .04em; }
+  .stop-name { font-size: .88rem; font-weight: 500; color: var(--inchiostro); line-height: 1.3; margin-bottom: 3px; }
+  .stop-name .badge {
+    display: inline-block; font-size: .62rem; padding: 1px 5px; border-radius: 3px;
+    background: #2E7D52; color: white; font-weight: 600; vertical-align: middle; margin-left: 4px;
+  }
+  .stop-note { font-size: .75rem; color: var(--grigio); line-height: 1.5; }
+  .warn { color: #B5292E; font-weight: 600; }
+  #map { flex: 1; z-index: 1; }
+  .leaflet-popup-content-wrapper { border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 0; overflow: hidden; }
+  .leaflet-popup-content { margin: 0; width: 240px !important; }
+  .popup-header { padding: 10px 14px 8px; color: white; }
+  .popup-header .ptime { font-size: .7rem; font-weight: 600; opacity: .85; }
+  .popup-header .pname { font-size: .95rem; font-weight: 500; margin-top: 2px; }
+  .popup-body { padding: 10px 14px 12px; background: white; font-size: .78rem; color: #555; line-height: 1.5; }
+  .cmarker {
+    width: 30px; height: 30px; border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg); border: 2px solid white;
+    box-shadow: 0 2px 8px rgba(0,0,0,.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .65rem; font-weight: 700; color: white;
+  }
+  .cmarker-inner { transform: rotate(45deg); font-family: 'DM Sans', sans-serif; }
+  @media (max-width: 700px) {
+    .sidebar { width: 100%; max-height: 45vh; }
+    .main { flex-direction: column; }
+    .day-pills { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <h1>Roma</h1>
+    <span>15 – 18 Maggio 2026</span>
+  </div>
+  <div class="day-pills">
+    <div class="pill active" data-day="0" onclick="focusDay(0)">Ven 15</div>
+    <div class="pill"        data-day="1" onclick="focusDay(1)">Sab 16</div>
+    <div class="pill"        data-day="2" onclick="focusDay(2)">Dom 17</div>
+    <div class="pill"        data-day="3" onclick="focusDay(3)">Lun 18</div>
+  </div>
+</header>
+
+<div class="main">
+  <div class="sidebar" id="sidebar"></div>
+  <div id="map"></div>
+</div>
+
+<!-- Leaflet JS deve stare QUI, prima dello script inline -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var DAYS = [
+  {
+    label: "Venerd\u00ec 15 Maggio", sublabel: "Arrivo \u00b7 Serata nel centro storico", color: "#B5292E",
+    stops: [
+      { time:"19:30", name:"Fontana di Trevi",  lat:41.9009, lng:12.4833, note:"Di sera \u00e8 illuminata e magica. \u20ac2 per avvicinarsi alla vasca bassa." },
+      { time:"20:15", name:"Campo de' Fiori",    lat:41.8956, lng:12.4722, note:"Cena o aperitivo. Cercare nei vicoli laterali per prezzi migliori." },
+      { time:"22:00", name:"Piazza Navona",      lat:41.8992, lng:12.4731, note:"5 minuti a piedi. La Fontana dei Quattro Fiumi illuminata di notte \u00e8 spettacolare." }
+    ]
+  },
+  {
+    label: "Sabato 16 Maggio", sublabel: "San Pietro \u00b7 Colosseo", color: "#2A6B9C",
+    stops: [
+      { time:"10:00", name:"Piazza San Pietro + Basilica", lat:41.9022, lng:12.4539, note:"Visita guidata (~2h). Basilica gratuita. Cupola: \u20ac8 a piedi, \u20ac10 con ascensore." },
+      { time:"13:00", name:"Pranzo zona Prati",            lat:41.9073, lng:12.4624, note:"Area vicino al Vaticano. Circa un'ora prima del Colosseo." },
+      { time:"14:00", name:"Colosseo",                     lat:41.8902, lng:12.4922, booked:true, note:"Arrivare 15 min prima con documento d'identit\u00e0." },
+      { time:"15:30", name:"Foro Romano + Palatino",       lat:41.8921, lng:12.4864, booked:true, note:"Incluso nel biglietto. Salire sul Palatino: vista strepitosa sul Circo Massimo." },
+      { time:"17:30", name:"Giardino degli Aranci",        lat:41.8851, lng:12.4804, note:"Tramonto su Roma con San Pietro all'orizzonte. Gratuito." },
+      { time:"19:30", name:"Cena a Trastevere",            lat:41.8848, lng:12.4704, note:"Il quartiere pi\u00f9 autentico di Roma. Esplorare i vicoletti secondari." }
+    ]
+  },
+  {
+    label: "Domenica 17 Maggio", sublabel: "Castel Sant'Angelo \u00b7 Pantheon", color: "#2E7D52",
+    stops: [
+      { time:"10:00", name:"Castel Sant'Angelo",                              lat:41.9031, lng:12.4663, note:"CHIUSO IL LUNED\u00cc \u2014 oggi \u00e8 l'unica occasione! ~\u20ac15, prenotare su castelsantangelo.beniculturali.it" },
+      { time:"12:30", name:"Pranzo zona Piazza Navona",                       lat:41.8992, lng:12.4731, note:"15 min a piedi da Castel Sant'Angelo. Molte opzioni nei vicoli del centro storico." },
+      { time:"14:30", name:"\u00abOltre il Pantheon\u00bb \u00b7 Pantheon + Basilica di Nettuno", lat:41.8986, lng:12.4769, booked:true, note:"Visita guidata di 1h30 esatte. Include la Basilica di Nettuno, normalmente chiusa al pubblico." }
+    ]
+  },
+  {
+    label: "Luned\u00ec 18 Maggio", sublabel: "Mattina libera \u00b7 Partenza ore 18:00", color: "#7B5EA7",
+    stops: [
+      { time:"10:00", name:"Piazza di Spagna + Scalinata", lat:41.9057, lng:12.4823, note:"Gratuita. Di mattina quasi deserta. Zona ideale per colazione con calma." },
+      { time:"11:30", name:"Giro libero nel centro storico", lat:41.8986, lng:12.4769, note:"Shopping, passeggiate, caff\u00e8 storici. Pranzo tranquillo prima della partenza." },
+      { time:"18:00", name:"\u2708 Partenza", lat:41.8003, lng:12.2389, note:"Buon viaggio!" }
+    ]
+  }
+];
+
+var map = L.map('map', { zoomControl: false }).setView([41.8986, 12.4769], 14);
+L.control.zoom({ position: 'topright' }).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  maxZoom: 19
+}).addTo(map);
+
+var sidebar = document.getElementById('sidebar');
+var allMarkers = [];
+
+DAYS.forEach(function(day, di) {
+  var section = document.createElement('div');
+  section.className = 'day-section';
+  section.id = 'day-' + di;
+
+  var title = document.createElement('div');
+  title.className = 'day-title';
+  title.setAttribute('data-day', di);
+  title.innerHTML =
+    '<div class="day-num">' + (di + 1) + '</div>' +
+    '<div>' +
+      '<div style="font-size:.95rem">' + day.label + '</div>' +
+      '<div style="font-size:.7rem;opacity:.8;font-weight:300;margin-top:2px">' + day.sublabel + '</div>' +
+    '</div>';
+  title.addEventListener('click', (function(d){ return function(){ focusDay(d); }; })(di));
+  section.appendChild(title);
+
+  day.stops.forEach(function(stop, si) {
+    var stopEl = document.createElement('div');
+    stopEl.className = 'stop';
+    stopEl.id = 'stop-' + di + '-' + si;
+    var warnNote = stop.note.replace(/(CHIUSO[^!]+!)/g, '<span class="warn">$1</span>');
+    stopEl.innerHTML =
+      '<div class="stop-time">' + stop.time + '</div>' +
+      '<div class="stop-body">' +
+        '<div class="stop-name">' + stop.name + (stop.booked ? '<span class="badge">\u2713 PRENOTATO</span>' : '') + '</div>' +
+        '<div class="stop-note">' + warnNote + '</div>' +
+      '</div>';
+    stopEl.addEventListener('click', (function(d,s){ return function(){ flyToStop(d, s); }; })(di, si));
+    section.appendChild(stopEl);
+
+    var icon = L.divIcon({
+      className: '',
+      html: '<div class="cmarker" style="background:' + day.color + '"><div class="cmarker-inner">' + (si + 1) + '</div></div>',
+      iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -32]
+    });
+
+    var popupHtml =
+      '<div class="popup-header" style="background:' + day.color + '">' +
+        '<div class="ptime">' + day.label + ' &middot; ' + stop.time + '</div>' +
+        '<div class="pname">' + stop.name + '</div>' +
+      '</div>' +
+      '<div class="popup-body">' + stop.note + '</div>';
+
+    var marker = L.marker([stop.lat, stop.lng], { icon: icon })
+      .addTo(map)
+      .bindPopup(L.popup({ maxWidth: 260 }).setContent(popupHtml));
+
+    marker.on('click', (function(d,s){ return function(){ highlightStop(d, s); }; })(di, si));
+    allMarkers.push({ marker: marker, di: di, si: si });
+  });
+
+  if (day.stops.length > 1) {
+    var coords = day.stops.map(function(s){ return [s.lat, s.lng]; });
+    L.polyline(coords, { color: day.color, weight: 2.5, opacity: 0.45, dashArray: '6,6' }).addTo(map);
+  }
+
+  sidebar.appendChild(section);
+});
+
+var allCoords = [];
+DAYS.forEach(function(d){ d.stops.forEach(function(s){ allCoords.push([s.lat, s.lng]); }); });
+map.fitBounds(L.latLngBounds(allCoords), { padding: [40, 40] });
+
+function focusDay(di) {
+  document.querySelectorAll('.pill').forEach(function(p){
+    p.classList.toggle('active', parseInt(p.dataset.day) === di);
+  });
+  var sec = document.getElementById('day-' + di);
+  if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  var coords = DAYS[di].stops.map(function(s){ return [s.lat, s.lng]; });
+  if (coords.length) map.flyToBounds(L.latLngBounds(coords), { padding: [60, 60], duration: 0.8 });
+}
+
+function flyToStop(di, si) {
+  var stop = DAYS[di].stops[si];
+  map.flyTo([stop.lat, stop.lng], 16, { duration: 0.7 });
+  var found = null;
+  for (var i = 0; i < allMarkers.length; i++) {
+    if (allMarkers[i].di === di && allMarkers[i].si === si) { found = allMarkers[i]; break; }
+  }
+  if (found) {
+    var m = found.marker;
+    setTimeout(function(){ m.openPopup(); }, 750);
+  }
+  highlightStop(di, si);
+}
+
+function highlightStop(di, si) {
+  document.querySelectorAll('.stop').forEach(function(el){ el.classList.remove('active'); });
+  var el = document.getElementById('stop-' + di + '-' + si);
+  if (el) { el.classList.add('active'); el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+}
+</script>
+</body>
+</html>
